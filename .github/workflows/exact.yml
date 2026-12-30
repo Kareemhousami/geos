@@ -1,0 +1,19 @@
+name: exact geometry fuzz
+on: {push: {branches: ['ci/exact']}}
+permissions: {contents: read}
+jobs:
+  fuzz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy: {fail-fast: false, matrix: {seed: [1000, 2000, 3000]}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: |
+          git clone -q --depth 1 ${{ vars.GEOS_URL || 'https://github.com/libgeos/geos' }} -b $(cat BRANCH 2>/dev/null || echo main) geos; git -C geos log -1 --format='%H %cd'
+          cmake -S geos -B b -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DBUILD_GEOSOP=OFF -DCMAKE_INSTALL_PREFIX=$PWD/inst >/dev/null && ninja -C b install | tail -1
+          export LD_LIBRARY_PATH=$PWD/inst/lib GEOS_CONFIG=$PWD/inst/bin/geos-config; pip -q install --no-binary shapely shapely==2.2.0
+          python -c "import shapely;print(shapely.geos_version_string, shapely.geos_capi_version_string)"
+          python chk.py; python chk2.py
+          echo '##### pairs'; bash go.sh ${{ matrix.seed }} 150; echo '##### single'; bash go.sh $((${{ matrix.seed }}+500)) 150 fuzz2.py
