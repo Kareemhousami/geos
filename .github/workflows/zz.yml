@@ -1,0 +1,20 @@
+name: make-valid
+on: {push: {branches: ['ci/make-valid']}}
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy: {fail-fast: false, matrix: {code: [old, new]}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 3}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: |
+          [ ${{ matrix.code }} = old ] && git checkout -q HEAD~2 -- src/operation/buffer/BufferOp.cpp include/geos/operation/buffer/BufferOp.h
+          sudo apt-get -qq install -y ccache >/dev/null 2>&1 || true
+          cmake -S . -B b -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS="-Wall -Wextra -Werror=unused" -DBUILD_BENCHMARKS=OFF -DCMAKE_INSTALL_PREFIX=$PWD/inst >/dev/null && ninja -C b install 2>&1 | grep -E 'warning|error|FAILED' | head; 
+          ctest --test-dir b -j4 2>&1 | tail -25; b/bin/test_geos_unit geos::geom::util::GeometryFixer 2>&1 | tail -25
+          export PKG_CONFIG_PATH=$PWD/inst/lib/pkgconfig LD_LIBRARY_PATH=$PWD/inst/lib GEOS_CONFIG=$PWD/inst/bin/geos-config; pip -q install --no-binary shapely shapely==2.2.0
+          cd zz; python freq.py; bash go.sh 1 60 ex2.py | cut -c1-400
