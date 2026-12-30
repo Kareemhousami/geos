@@ -192,6 +192,24 @@ RectangleIntersectionBuilder::build()
 }
 
 /**
+ * \brief Test if two boundary points are on the same edge of the rectangle,
+ *        with the second point not before the first in clockwise order
+ *
+ * A corner is on two edges, so the order has to be tested along
+ * the edge which contains both points.
+ */
+static bool
+clockwiseOnSameEdge(const Rectangle& rect,
+                    double x1, double y1,
+                    double x2, double y2)
+{
+    return (x1 == rect.xmin() && x2 == rect.xmin() && y2 >= y1) ||
+           (y1 == rect.ymax() && y2 == rect.ymax() && x2 >= x1) ||
+           (x1 == rect.xmax() && x2 == rect.xmax() && y2 <= y1) ||
+           (y1 == rect.ymin() && y2 == rect.ymin() && x2 <= x1);
+}
+
+/**
  * Distance of 1st point of linestring to last point of linearring
  * along rectangle edges
  */
@@ -216,13 +234,7 @@ distance(const Rectangle& rect,
     while(true) {
         // Close up when we have the same edge and the
         // points are in the correct clockwise order
-        if((pos & endpos) != 0 &&
-                (
-                    (x1 == rect.xmin() && y2 >= y1) ||
-                    (y1 == rect.ymax() && x2 >= x1) ||
-                    (x1 == rect.xmax() && y2 <= y1) ||
-                    (y1 == rect.ymin() && x2 <= x1))
-          ) {
+        if(clockwiseOnSameEdge(rect, x1, y1, x2, y2)) {
             dist += fabs(x2 - x1) + fabs(y2 - y1);
             break;
         }
@@ -342,19 +354,12 @@ RectangleIntersectionBuilder::close_boundary(
     double x1, double y1,
     double x2, double y2)
 {
-    Rectangle::Position endpos = rect.position(x2, y2);
     Rectangle::Position pos = rect.position(x1, y1);
 
     while(true) {
         // Close up when we have the same edge and the
         // points are in the correct clockwise order
-        if((pos & endpos) != 0 &&
-                (
-                    (x1 == rect.xmin() && y2 >= y1) ||
-                    (y1 == rect.ymax() && x2 >= x1) ||
-                    (x1 == rect.xmax() && y2 <= y1) ||
-                    (y1 == rect.ymin() && x2 <= x1))
-          ) {
+        if(clockwiseOnSameEdge(rect, x1, y1, x2, y2)) {
             if(x1 != x2 || y1 != y2) {	// the polygon may have started at a corner
                 ring->add(Coordinate(x2, y2));
             }

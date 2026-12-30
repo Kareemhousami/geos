@@ -427,6 +427,66 @@ void object::test<28>()
     ensure("xmax < xmin",GEOSClipByRect(input_, 2, -5, 1, 10) == nullptr);
 }
 
+/// Polygon boundary leaves through the top left corner
+template<>
+template<>
+void object::test<29>()
+{
+    checkClipByRect(
+        "POLYGON ((0 0, 5 0, 5 5, 0 5, 0 2.5, 3 1, 0 1, 0 0))",
+        1, 0, 4, 2,
+        "POLYGON ((1 0, 1 1, 3 1, 1 2, 4 2, 4 0, 1 0))"
+        );
+}
+
+/// Polygon boundary leaves through the bottom left corner
+template<>
+template<>
+void object::test<30>()
+{
+    checkClipByRect(
+        "POLYGON ((5 0, 5 5, 0 5, 0 0, 2.5 0, 4 3, 4 0, 5 0))",
+        3, 1, 5, 4,
+        "POLYGON ((5 1, 4 1, 4 3, 3 1, 3 4, 5 4, 5 1))"
+        );
+}
+
+/// Polygon boundary leaves through the bottom right corner
+template<>
+template<>
+void object::test<31>()
+{
+    checkClipByRect(
+        "POLYGON ((5 5, 0 5, 0 0, 5 0, 5 2.5, 2 4, 5 4, 5 5))",
+        1, 3, 4, 5,
+        "POLYGON ((4 5, 4 4, 2 4, 4 3, 1 3, 1 5, 4 5))"
+        );
+}
+
+/// Polygon boundary leaves through the top right corner
+template<>
+template<>
+void object::test<32>()
+{
+    checkClipByRect(
+        "POLYGON ((0 5, 0 0, 5 0, 5 5, 2.5 5, 1 2, 1 5, 0 5))",
+        0, 1, 2, 4,
+        "POLYGON ((0 4, 1 4, 1 2, 2 4, 2 1, 0 1, 0 4))"
+        );
+}
+
+/// Hole boundary leaves through one corner and enters through another
+template<>
+template<>
+void object::test<33>()
+{
+    checkClipByRect(
+        "POLYGON ((0 0, 3 0, 3 4, 0 4, 0 0), (2 2, 1 1, 2 0, 2 2))",
+        0, 0, 2, 2,
+        "POLYGON ((0 0, 0 2, 2 2, 1 1, 2 0, 0 0))"
+        );
+}
+
 
 } // namespace tut
 
