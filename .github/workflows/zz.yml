@@ -1,0 +1,19 @@
+name: clip
+on: {push: {branches: ['ci/clip']}}
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy: {fail-fast: false, matrix: {code: [old, new]}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 3}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: |
+          [ ${{ matrix.code }} = old ] && git checkout -q HEAD~2 -- src/operation/intersection
+          cmake -S . -B b -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS="-Wall -Wextra -Werror=unused" -DBUILD_BENCHMARKS=OFF -DCMAKE_INSTALL_PREFIX=$PWD/inst >/dev/null && ninja -C b install 2>&1 | grep -E 'warning|error|FAILED' | head
+          ctest --test-dir b -j4 2>&1 | grep -v Passed | tail -25; b/bin/test_geos_unit capi::GEOSClipByRect 2>&1 | tail -40
+          export PKG_CONFIG_PATH=$PWD/inst/lib/pkgconfig LD_LIBRARY_PATH=$PWD/inst/lib GEOS_CONFIG=$PWD/inst/bin/geos-config; pip -q install --no-binary shapely shapely==2.2.0
+          cd zz; python tiles_ci.py; python clipmin.py; bash go.sh 1 90 fuzz2.py | grep -A1 -E 'cases|clip' | cut -c1-400
