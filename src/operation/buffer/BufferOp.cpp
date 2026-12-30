@@ -26,6 +26,7 @@
 #include <geos/precision/GeometryPrecisionReducer.h>
 #include <geos/operation/buffer/BufferOp.h>
 #include <geos/operation/buffer/BufferBuilder.h>
+#include <geos/operation/overlayng/OverlayNGRobust.h>
 #include <geos/geom/Geometry.h>
 #include <geos/geom/GeometryFactory.h>
 #include <geos/geom/PrecisionModel.h>
@@ -52,6 +53,7 @@
 
 using namespace geos::noding;
 using namespace geos::geom;
+using geos::operation::overlayng::OverlayNGRobust;
 
 namespace geos {
 namespace operation { // geos.operation
@@ -288,46 +290,12 @@ BufferOp::bufferByZero(const Geometry* geom, bool isBothOrientations)
     op.isInvertOrientation = true;
     std::unique_ptr<Geometry> buf0Inv(op.getResultGeometry(0));
 
-    //-- the buffer results should be non-adjacent, so combining is safe
     if (buf0->isEmpty()) return buf0Inv;
     if (buf0Inv->isEmpty()) return buf0;
 
-    std::vector<std::unique_ptr<Geometry>> polys;
-    extractPolygons(buf0.release(), polys);
-    extractPolygons(buf0Inv.release(), polys);
-    if (polys.size() == 1) {
-        std::unique_ptr<Geometry> poly(polys.at(0).release());
-        return poly;
-    }
-    if (polys.size() == 0) {
-        return geom->getFactory()->createMultiPolygon();
-    }
-    return geom->getFactory()->createMultiPolygon(std::move(polys));
+    //-- the results do not overlap but can share edges, so they must be merged to be valid
+    return OverlayNGRobust::Union(buf0.get(), buf0Inv.get());
 }
-
-/* private static */
-void
-BufferOp::extractPolygons(Geometry* geom, std::vector<std::unique_ptr<geom::Geometry>>& polys)
-{
-    Polygon* p = dynamic_cast<Polygon*>(geom);
-    if (p) {
-        polys.emplace_back(p);
-        return;
-    }
-    MultiPolygon* mp = dynamic_cast<MultiPolygon*>(geom);
-    if (mp) {
-        std::vector<std::unique_ptr<Geometry>> subPolys = mp->releaseGeometries();
-        for (auto& subPoly : subPolys) {
-            polys.emplace_back(subPoly.release());
-        }
-        delete mp;
-        return;
-    }
-    return;
-}
-
-
-
 
 } // namespace geos.operation.buffer
 } // namespace geos.operation

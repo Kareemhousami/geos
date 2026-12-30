@@ -133,10 +133,6 @@ private:
 
     void bufferFixedPrecision(const geom::PrecisionModel& fixedPM);
 
-    static void extractPolygons(
-        geom::Geometry* poly0,
-        std::vector<std::unique_ptr<geom::Geometry>>& polys);
-
 public:
 
     enum {
